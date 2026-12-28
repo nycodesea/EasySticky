@@ -1,13 +1,14 @@
-# EasySticky v1.5
-import tkinter as tk
-from tkinter import colorchooser
-import tkinter.font as tkfont
-from tkinter import filedialog
-import keyboard
-import re
-import webbrowser
+# EasySticky v1.6
+import ctypes
 import json
+import re
+import tkinter as tk
+import tkinter.font as tkfont
+import webbrowser
 from pathlib import Path
+from tkinter import colorchooser, filedialog
+
+import keyboard
 
 CONFIG_PATH = Path("config.json")
 URL_PATTERN = r"https?://[^\s]+"
@@ -106,27 +107,41 @@ class MemoWindow:
         self.text.pack(expand=True, fill="both", padx=5, pady=5)
 
         # Close panel
-        self.close_btn = tk.Label(
+        self.close_btn_1 = tk.Label(
             self.win, width=2, height=1, bg="#e4a48f", cursor="hand2"
         )
-        self.close_btn.place(relx=1.0, rely=0.0, anchor="ne")
+        self.close_btn_2 = tk.Label(
+            self.win, width=2, height=1, bg="#e4a48f", cursor="hand2"
+        )
+        self.close_btn_1.place(relx=1.0, rely=0.0, anchor="ne")
+        self.close_btn_2.place(relx=0.0, rely=0.0, anchor="nw")
         # Resize guide panel
-        self.grip = tk.Label(
+        self.grip_1 = tk.Label(
             self.win, width=4, height=2, bg=darker(self.bg_color, 50), cursor="hand2"
         )
-        self.grip.place(relx=1.0, rely=1.0, anchor="se")
+        self.grip_2 = tk.Label(
+            self.win, width=4, height=2, bg=darker(self.bg_color, 50), cursor="hand2"
+        )
+        self.grip_1.place(relx=1.0, rely=1.0, anchor="sw")
+        self.grip_2.place(relx=0.0, rely=1.0, anchor="sw")
 
         # Hide panels
-        self.close_btn.place_forget()
-        self.grip.place_forget()
+        self.close_btn_1.place_forget()
+        self.close_btn_2.place_forget()
+        self.grip_1.place_forget()
+        self.grip_2.place_forget()
 
         def show_panels(event=None):
-            self.close_btn.place(relx=1.0, rely=0.0, anchor="ne")
-            self.grip.place(relx=1.0, rely=1.0, anchor="se")
+            self.close_btn_1.place(relx=1.0, rely=0.0, anchor="ne")
+            self.close_btn_2.place(relx=0.0, rely=0.0, anchor="nw")
+            self.grip_1.place(relx=1.0, rely=1.0, anchor="se")
+            self.grip_2.place(relx=0.0, rely=1.0, anchor="sw")
 
         def hide_panels(event=None):
-            self.close_btn.place_forget()
-            self.grip.place_forget()
+            self.close_btn_1.place_forget()
+            self.close_btn_2.place_forget()
+            self.grip_1.place_forget()
+            self.grip_2.place_forget()
 
         self.win.bind("<Enter>", show_panels)
         self.win.bind("<Leave>", hide_panels)
@@ -221,7 +236,8 @@ class MemoWindow:
             self.text.config(bg=self.bg_color)
             self.container.config(bg=self.bg_color)
             self.config["style"]["bg_color"] = self.bg_color
-            self.grip.config(bg=darker(self.bg_color, 50))
+            self.grip_1.config(bg=darker(self.bg_color, 50))
+            self.grip_2.config(bg=darker(self.bg_color, 50))
             if self.root_flag:
                 self.corner.config(bg=darker(self.bg_color, 12))
                 self.corner.delete("all")
@@ -376,6 +392,11 @@ class MemoWindow:
         self.start_y = event.y_root
         self.start_w = self.win.winfo_width()
         self.start_h = self.win.winfo_height()
+        self.start_win_x = self.win.winfo_rootx()
+        self.start_win_y = self.win.winfo_rooty()
+
+        # 右端の初期位置を保存
+        self.start_right = self.start_win_x + self.start_w
 
     def do_resize(self, event):
         if not self.resizing:
@@ -389,7 +410,24 @@ class MemoWindow:
 
         self.config["window"]["width"] = w
         self.config["window"]["height"] = h
-        self.win.geometry(f"{w}x{h}")
+        self.win.geometry(f"{w}x{h}+{self.start_win_x}+{self.start_win_y}")
+
+    # resize for left resize panel
+    def do_resize_left(self, event):
+        if not self.resizing:
+            return
+
+        dx = event.x_root - self.start_x
+        dy = event.y_root - self.start_y
+
+        w = max(100, self.start_w - dx)
+        h = max(100, self.start_h + dy)
+
+        x = self.start_right - w
+
+        self.config["window"]["width"] = w
+        self.config["window"]["height"] = h
+        self.win.geometry(f"{w}x{h}+{x}+{self.start_win_y}")
 
     def stop_resize(self, event):
         self.resizing = False
@@ -446,14 +484,18 @@ class MemoWindow:
         self.win.bind("<Control-t>", self.toggle_topmost)
         self.win.bind("<Control-n>", self.new_window)
         self.win.bind("<Control-q>", self.quit_window)
-        self.close_btn.bind("<Button-1>", self.quit_window)
+        self.close_btn_1.bind("<Button-1>", self.quit_window)
+        self.close_btn_2.bind("<Button-1>", self.quit_window)
         self.text.bind("<Button-1>", self.start_move)
         self.text.bind("<B1-Motion>", self.do_move)
         self.text.bind("<Button-3>", self.show_menu)
 
-        self.grip.bind("<Button-1>", self.start_resize)
-        self.grip.bind("<B1-Motion>", self.do_resize)
-        self.grip.bind("<ButtonRelease-1>", self.stop_resize)
+        self.grip_1.bind("<Button-1>", self.start_resize)
+        self.grip_1.bind("<B1-Motion>", self.do_resize)
+        self.grip_1.bind("<ButtonRelease-1>", self.stop_resize)
+        self.grip_2.bind("<Button-1>", self.start_resize)
+        self.grip_2.bind("<B1-Motion>", self.do_resize_left)
+        self.grip_2.bind("<ButtonRelease-1>", self.stop_resize)
 
         self.text.bind("<Leave>", lambda e: self.update_links())
 
