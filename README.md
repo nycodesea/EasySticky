@@ -89,6 +89,7 @@ pip install keyboard
 ## ⬇️ Download
 
 Download the latest version from the [Releases](https://github.com/nycodesea/EasySticky/releases) page  
+
 ※exe file should be placed with assets.
 ---
 
